@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="icon" href="data:,">
+<title>CHAINWORD — every word links to the last</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+  body {
+    background: linear-gradient(160deg, #1d2b4f 0%, #14203a 55%, #0e1830 100%);
+    color: #f4f1e6; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  }
+  #app { width: min(100vw, 560px); height: min(100dvh, 900px); display: flex; flex-direction: column; padding: 10px 14px 14px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; padding: 2px 2px 8px; }
+  h1 { font-size: 30px; margin: 0; letter-spacing: 2px; color: #ffd75e; text-shadow: 0 2px 0 #7a5b00; }
+  h1 span { color: #7ee2a8; }
+  #best { font-size: 13px; color: #b9c4d6; }
+  #hud { display: flex; gap: 8px; margin-bottom: 8px; }
+  .stat { flex: 1; background: #ffffff14; border: 1px solid #ffffff22; border-radius: 10px; padding: 6px 4px; text-align: center; }
+  .stat .label { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: #b9c4d6; }
+  .stat .value { font-size: 22px; font-weight: 800; line-height: 1.1; }
+  #timer.low .value { color: #ff6b6b; animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: 0.55; } }
+  #chainbar { display: flex; align-items: center; gap: 8px; min-height: 34px; margin-bottom: 8px; }
+  #chainbar .tag { font-size: 12px; color: #b9c4d6; white-space: nowrap; }
+  #nextLetter { width: 34px; height: 34px; border-radius: 9px; background: #ffd75e; color: #14203a; font-size: 22px; font-weight: 900; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 3px #ffd75e44; }
+  #nextLetter.free { background: #7ee2a8; box-shadow: 0 0 0 3px #7ee2a844; }
+  #wordbox { flex: 1; background: #ffffff10; border: 1px dashed #ffffff33; border-radius: 10px; min-height: 34px; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800; letter-spacing: 4px; padding: 0 8px; overflow: hidden; }
+  #wordbox .pts { color: #7ee2a8; font-size: 15px; letter-spacing: 1px; margin-left: 8px; }
+  #feedback { min-height: 22px; text-align: center; font-size: 14px; font-weight: 700; margin: 4px 0 8px; color: #ffd75e; }
+  #feedback.bad { color: #ff6b6b; }
+  #feedback.good { color: #7ee2a8; }
+  #grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; width: 100%; aspect-ratio: 1; margin: 0 auto; }
+  .tile {
+    background: linear-gradient(180deg, #fdfbf3, #e8e0c8); color: #22304d;
+    border-radius: 12px; border-bottom: 4px solid #b9ad8a;
+    font-size: clamp(26px, 7.5vw, 40px); font-weight: 900; line-height: 1;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; position: relative; touch-action: none;
+  }
+  .tile .v { font-size: 10px; font-weight: 700; color: #8a7f5c; margin-top: 2px; }
+  .tile.start { outline: 3px solid #ffd75e; outline-offset: -3px; animation: glow 1.2s infinite; }
+  @keyframes glow { 50% { outline-color: #ffd75e88; } }
+  .tile.sel { background: linear-gradient(180deg, #7ee2a8, #4cbf7f); color: #0c2b1a; border-bottom-color: #2c7a4e; transform: scale(0.94); }
+  .tile.sel .v { color: #0c2b1a; }
+  .tile.last { outline: 3px solid #7ee2a8; outline-offset: -3px; }
+  .tile.pop { animation: pop 0.35s; }
+  @keyframes pop { 40% { transform: scale(1.18) rotate(-4deg); } }
+  .tile.shake { animation: shake 0.3s; }
+  @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+  #controls { display: flex; gap: 8px; margin-top: 10px; }
+  button {
+    flex: 1; border: 0; border-radius: 12px; padding: 13px 6px; font-size: 16px; font-weight: 800;
+    font-family: inherit; cursor: pointer; color: #14203a; background: #f4f1e6; border-bottom: 4px solid #b9b29a;
+  }
+  button:active { transform: translateY(2px); border-bottom-width: 2px; }
+  button.primary { background: #7ee2a8; border-bottom-color: #2c7a4e; }
+  button.warn { background: #ffd75e; border-bottom-color: #a8842a; }
+  button:disabled { opacity: 0.45; }
+  #words { margin-top: 10px; font-size: 13px; color: #b9c4d6; min-height: 34px; line-height: 1.5; text-align: center; }
+  #words b { color: #f4f1e6; }
+  .screen { position: absolute; inset: 0; background: #0e1830f2; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; z-index: 5; }
+  .screen h2 { font-size: 44px; margin: 0 0 4px; color: #ffd75e; letter-spacing: 2px; }
+  .screen h2 span { color: #7ee2a8; }
+  .screen .sub { font-size: 17px; color: #f4f1e6; margin-bottom: 14px; }
+  .screen .rules { text-align: left; font-size: 15px; line-height: 1.65; background: #ffffff10; border: 1px solid #ffffff22; border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; max-width: 440px; }
+  .screen .rules b { color: #ffd75e; }
+  .screen .rules .twist { color: #7ee2a8; }
+  .screen button { flex: none; width: min(320px, 90%); padding: 15px; font-size: 19px; }
+  .screen .hint { margin-top: 12px; font-size: 13px; color: #b9c4d6; }
+  #endScore { font-size: 64px; font-weight: 900; color: #ffd75e; line-height: 1; margin: 6px 0; }
+  #endRating { font-size: 22px; font-weight: 800; color: #7ee2a8; margin-bottom: 8px; }
+  #endStats { font-size: 15px; line-height: 1.7; color: #dfe6f2; margin-bottom: 16px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1>CHAIN<span>WORD</span></h1><div id="best">BEST 0</div></header>
+  <div id="hud">
+    <div class="stat"><div class="label">Score</div><div class="value" id="score">0</div></div>
+    <div class="stat"><div class="label">Chain</div><div class="value" id="chain">×1</div></div>
+    <div class="stat" id="timer"><div class="label">Time</div><div class="value" id="time">1:30</div></div>
+    <div class="stat"><div class="label">Words</div><div class="value" id="wordsFound">0</div></div>
+  </div>
+  <div id="chainbar">
+    <span class="tag" id="nextTag">NEXT WORD STARTS WITH</span>
+    <div id="nextLetter" class="free">?</div>
+    <div id="wordbox"></div>
+  </div>
+  <div id="feedback"></div>
+  <div id="grid"></div>
+  <div id="controls">
+    <button id="btnUndo">↩ Undo</button>
+    <button id="btnClear">✕ Clear</button>
+    <button id="btnShuffle" class="warn">🔀 Shuffle ×3</button>
+    <button id="btnSubmit" class="primary">✓ Spell it</button>
+  </div>
+  <div id="words"></div>
+
+  <div class="screen" id="titleScreen">
+    <h2>CHAIN<span>WORD</span></h2>
+    <div class="sub">Every word links to the last.</div>
+    <div class="rules">
+      <b>HOW TO PLAY</b><br>
+      • Tap <b>adjacent letters</b> (any direction) to spell a word of 3+ letters, then <b>Spell it</b>.<br>
+      • <span class="twist">THE TWIST: each new word must START with the LAST letter of the word before it.</span> The glowing tiles show where you may start.<br>
+      • Spelled letters refill with fresh ones. Longer words pay more; each word in a row raises your <b>chain multiplier</b>.<br>
+      • Wrong word or wrong start letter breaks the chain and costs 2 seconds. You have <b>90 seconds</b>.<br>
+      • Keys: Enter spell · Backspace undo · S shuffle · R restart.
+    </div>
+    <button id="btnStart" class="primary">▶ Start playing</button>
+    <div class="hint">Tap tiles with mouse or finger — no install, no network.</div>
+  </div>
+
+  <div class="screen hidden" id="endScreen">
+    <h2>TIME!</h2>
+    <div id="endScore">0</div>
+    <div id="endRating"></div>
+    <div id="endStats"></div>
+    <button id="btnAgain" class="primary">↻ Play again</button>
+    <div class="hint">Your best score is kept on this device.</div>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
